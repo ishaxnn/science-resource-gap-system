@@ -18,6 +18,14 @@ app.use(cors({
 }));
 app.use(express.json({limit:'1mb'}));
 app.get('/health',async(_req,res)=>{try{await pool.query('SELECT 1');res.json({status:'ok'});}catch{res.status(503).json({status:'unavailable'});}});
+app.get('/ready', async (_req, res) => {
+  try {
+    await pool.query('SELECT 1');
+    res.json({ status: 'ready', checks: { database: 'ok' } });
+  } catch {
+    res.status(503).json({ status: 'unavailable' });
+  }
+});
 app.use('/api/v1/auth',authRouter);
 app.use('/api/v1',schoolRouter);
 app.use('/api/v1',requirementRouter);

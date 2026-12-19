@@ -10,7 +10,7 @@ Copy-Item .env.example .env.local
 
 With the API listening at `http://localhost:3000`, the Vite development server proxies `/api/v1` to the backend. This avoids browser cross-origin requests during local development. Change `API_PROXY_TARGET` if the backend listens elsewhere. `VITE_API_BASE_URL` should normally remain `/api/v1` while using this proxy.
 
-Start PostgreSQL and Redis, configure `backend/.env` from `backend/.env.example`, then run the backend and frontend in separate terminals:
+Start PostgreSQL, configure `backend/.env` from `backend/.env.example`, then run the backend and frontend in separate terminals:
 
 ```powershell
 cd D:\IDEA_LAB\backend
