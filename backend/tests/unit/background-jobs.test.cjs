@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { closeCompletedRequirements } = require('../../dist/jobs/scheduler');
+const { closeCompletedRequirements } = require('../../dist/jobs/auto-close');
 
 test('automatic closure skips work when another API instance owns the PostgreSQL advisory lock', async () => {
   const calls = [];
