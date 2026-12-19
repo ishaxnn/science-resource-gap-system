@@ -1,96 +1,23 @@
 import path from 'path';
 import bcrypt from 'bcryptjs';
-import xlsx from 'xlsx';
+import { readSheet } from 'read-excel-file/node';
 import { pool } from './pool';
-
-const districtCodes: Record<string, string> = {
-  Buldhana: '2704',
-  Akola: '2705',
-  Washim: '2706',
-  Amravati: '2707',
-  Wardha: '2708',
-  Nagpur: '2709',
-  Bhandara: '2710',
-  Gondia: '2711',
-  Gadchiroli: '2712',
-  Chandrapur: '2713',
-  Yavatmal: '2714',
-};
+import { parseSchoolRows } from './school-import-parser';
 
 export async function importExcelSchools() {
   console.log('🚀 Starting import of schools from Excel to Supabase...\n');
 
   const excelPath = path.resolve(process.cwd(), '../SoW_Scheduled_Complete.xlsx');
-  const wb = xlsx.readFile(excelPath);
-  const ws = wb.Sheets['Sheet1'];
-  const rows = xlsx.utils.sheet_to_json<Array<unknown>>(ws, { header: 1 });
-
-  let currentDistrict = '';
-  const parsedSchools: Array<{
-    name: string;
-    district: string;
-    type: 'GOVERNMENT' | 'AIDED' | 'PRIVATE';
-    udise: string;
-    strength: number;
-    address: string;
-  }> = [];
-
-  let idCounter = 1;
-
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i];
-    if (!row || row.length === 0) continue;
-
-    if (row.length === 1 && typeof row[0] === 'string' && !row[0].includes('/')) {
-      currentDistrict = row[0].trim();
-      continue;
-    }
-
-    if (row[0] === 'Date' || row[1] === 'School /College name') {
-      continue;
-    }
-
-    const nameVal = row[1];
-    const distVal = row[2] || currentDistrict;
-
-    if (nameVal && typeof nameVal === 'string' && nameVal.trim().length > 0) {
-      const rawName = nameVal.trim().replace(/\s+/g, ' ');
-      const district = String(distVal || currentDistrict || 'Wardha').trim();
-      const distCode = districtCodes[district] || '2799';
-      const numPart = String(idCounter).padStart(5, '0');
-      const udise = distCode + '01' + numPart;
-
-      let schoolType: 'GOVERNMENT' | 'AIDED' | 'PRIVATE' = 'GOVERNMENT';
-      const lower = rawName.toLowerCase();
-      if (lower.includes('public school') || lower.includes('convent') || lower.includes('english medium')) {
-        schoolType = 'PRIVATE';
-      } else if (
-        lower.includes('college') ||
-        lower.includes('aided') ||
-        lower.includes('vidyalay') ||
-        lower.includes('shikshan') ||
-        lower.includes('mandal')
-      ) {
-        schoolType = 'AIDED';
-      }
-
-      const strength = 320 + ((idCounter * 37) % 580);
-
-      parsedSchools.push({
-        name: rawName,
-        district,
-        type: schoolType,
-        udise,
-        strength,
-        address: `${rawName}, ${district}, Maharashtra`,
-      });
-      idCounter++;
-    }
-  }
+  const rows = await readSheet(excelPath, 'Sheet1');
+  const parsedSchools = parseSchoolRows(rows);
 
   console.log(`📊 Found ${parsedSchools.length} schools in Excel.\n`);
 
-  const passwordHash = await bcrypt.hash('Test123456', 12);
+  const importPassword = process.env.SCHOOL_IMPORT_PASSWORD;
+  if (!importPassword || /replace-with/i.test(importPassword) || importPassword.length < 12 || !/[A-Za-z]/.test(importPassword) || !/[0-9]/.test(importPassword)) {
+    throw new Error('Set SCHOOL_IMPORT_PASSWORD to a unique temporary password with at least 12 characters, including a letter and a digit.');
+  }
+  const passwordHash = await bcrypt.hash(importPassword, 12);
   let insertedCount = 0;
   let skippedCount = 0;
 

@@ -159,8 +159,8 @@ export function LoginPage() {
   const istTime = useISTClock();
 
   const [role, setRole] = useState<Role>('ADMIN');
-  const [identifier, setIdentifier] = useState('admin@example.com');
-  const [password, setPassword] = useState('Test123456');
+  const [identifier, setIdentifier] = useState(apiMode === 'mock' ? 'admin@example.com' : '');
+  const [password, setPassword] = useState(apiMode === 'mock' ? 'Test123456' : '');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -329,11 +329,11 @@ export function LoginPage() {
                   </div>
                 )}
 
-                {/* Quick login credentials */}
-                <div className="p-3 bg-[#eef5fc] border border-[#bcd6f3] rounded-sm text-xs text-[#0f3460] space-y-2">
+                {/* Quick login credentials are only available in mock mode. */}
+                {apiMode === 'mock' && <div className="p-3 bg-[#eef5fc] border border-[#bcd6f3] rounded-sm text-xs text-[#0f3460] space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-[11px] uppercase tracking-wider text-[#0f3460]">
-                      {apiMode === 'live' ? 'Database Accounts (Live Supabase · Test123456)' : 'Demo Accounts (Password: Test123456)'}
+                      Demo Accounts (Password: Test123456)
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -363,7 +363,7 @@ export function LoginPage() {
                       </button>
                     ))}
                   </div>
-                </div>
+                </div>}
 
                 <form id="login-form" onSubmit={handleSubmit} noValidate className="space-y-4">
                   {/* Role */}
@@ -380,8 +380,8 @@ export function LoginPage() {
                             SCHOOL: 'school@example.com',
                             FIELD_COORDINATOR: 'coordinator@example.com',
                           };
-                          setIdentifier(creds[newRole] || '');
-                          setPassword('Test123456');
+                          setIdentifier(apiMode === 'mock' ? (creds[newRole] || '') : '');
+                          setPassword(apiMode === 'mock' ? 'Test123456' : '');
                         }}
                         className={`${inputCls} appearance-none pr-9`}>
                         <option value="SCHOOL">{t.roleSchool}</option>

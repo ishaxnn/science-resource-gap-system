@@ -16,7 +16,7 @@ const hashToken = (token: string) => createHash('sha256').update(token).digest('
 
 authRouter.post('/register', async (req, res, next) => {
   try {
-    const body = z.object({ email, password, full_name: z.string().min(1).max(150), phone: z.string().regex(/^\+[1-9]\d{1,14}$/).optional(), role: z.enum(['SCHOOL','NGO']), profile: z.record(z.unknown()) }).parse(req.body);
+    const body = z.object({ email, password, full_name: z.string().min(1).max(150), phone: z.string().regex(/^\+[1-9]\d{1,14}$/).optional(), role: z.enum(['SCHOOL','NGO']), profile: z.record(z.string(), z.unknown()) }).parse(req.body);
     const result = await inTransaction(async (c) => {
       const user = await c.query('INSERT INTO users(email,password_hash,role,full_name,phone) VALUES($1,$2,$3,$4,$5) RETURNING user_id', [body.email, await bcrypt.hash(body.password, 12), body.role, body.full_name, body.phone ?? null]);
       const id = user.rows[0].user_id;
