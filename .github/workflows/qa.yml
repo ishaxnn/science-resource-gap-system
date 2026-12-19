@@ -1,0 +1,30 @@
+name: QA
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix backend
+      - run: npm ci --prefix frontend
+      - run: npm run build
+      - run: npm test
+      - run: ./frontend/node_modules/.bin/playwright install --with-deps chromium
+      - run: npm run dev --prefix frontend -- --host 127.0.0.1 > /tmp/vite.log 2>&1 &
+      - run: |
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:5173/login >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/vite.log
+          exit 1
+      - run: npm run test:e2e

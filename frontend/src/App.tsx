@@ -1,17 +1,28 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import type { Role } from './types';
 import { AppShell } from './components/AppShell';
-import { LoginPage } from './pages/LoginPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { SchoolsPage, SchoolDetailPage, SchoolFormPage } from './pages/SchoolsPage';
-import { AssessmentsPage, AssessmentFormPage } from './pages/AssessmentsPage';
-import { RequirementsPage, RequirementDetailPage } from './pages/RequirementsPage';
-import { GapAnalysisPage, PriorityPage } from './pages/AnalysisPages';
-import { ReportsPage } from './pages/ReportsPage';
-import { UserManagementPage } from './pages/UserManagementPage';
-import { FieldCoordinatorTasksPage } from './pages/FieldCoordinatorTasksPage';
-import { AdminTaskManagementPage } from './pages/AdminTaskManagementPage';
+
+const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
+const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const SchoolsPage = lazy(() => import('./pages/SchoolsPage').then((m) => ({ default: m.SchoolsPage })));
+const SchoolDetailPage = lazy(() => import('./pages/SchoolsPage').then((m) => ({ default: m.SchoolDetailPage })));
+const SchoolFormPage = lazy(() => import('./pages/SchoolsPage').then((m) => ({ default: m.SchoolFormPage })));
+const AssessmentsPage = lazy(() => import('./pages/AssessmentsPage').then((m) => ({ default: m.AssessmentsPage })));
+const AssessmentFormPage = lazy(() => import('./pages/AssessmentsPage').then((m) => ({ default: m.AssessmentFormPage })));
+const RequirementsPage = lazy(() => import('./pages/RequirementsPage').then((m) => ({ default: m.RequirementsPage })));
+const RequirementDetailPage = lazy(() => import('./pages/RequirementsPage').then((m) => ({ default: m.RequirementDetailPage })));
+const GapAnalysisPage = lazy(() => import('./pages/AnalysisPages').then((m) => ({ default: m.GapAnalysisPage })));
+const PriorityPage = lazy(() => import('./pages/AnalysisPages').then((m) => ({ default: m.PriorityPage })));
+const ReportsPage = lazy(() => import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
+const UserManagementPage = lazy(() => import('./pages/UserManagementPage').then((m) => ({ default: m.UserManagementPage })));
+const FieldCoordinatorTasksPage = lazy(() => import('./pages/FieldCoordinatorTasksPage').then((m) => ({ default: m.FieldCoordinatorTasksPage })));
+const AdminTaskManagementPage = lazy(() => import('./pages/AdminTaskManagementPage').then((m) => ({ default: m.AdminTaskManagementPage })));
+
+function PageLoading() {
+  return <main className="min-h-screen flex items-center justify-center bg-[#f4f6f9] text-[#6b7c93] text-sm" aria-live="polite">Loading page…</main>;
+}
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -38,6 +49,7 @@ function RoleOnly({ children, roles }: { children: React.ReactNode; roles: Role[
 export function App() {
   const { user } = useAuth();
   return (
+    <Suspense fallback={<PageLoading />}>
     <Routes>
       <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
       <Route element={<Protected><AppShell /></Protected>}>
@@ -60,5 +72,6 @@ export function App() {
       </Route>
       <Route path="*" element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />
     </Routes>
+    </Suspense>
   );
 }
