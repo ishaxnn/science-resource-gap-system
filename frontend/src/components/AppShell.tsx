@@ -96,6 +96,18 @@ const navItems: NavItem[] = [
     Icon: BarChart2,
   },
   {
+    label: { en: 'My Tasks', hi: 'मेरे कार्य' },
+    path: '/tasks',
+    roles: ['FIELD_COORDINATOR'],
+    Icon: ClipboardList,
+  },
+  {
+    label: { en: 'Task Management', hi: 'कार्य प्रबंधन' },
+    path: '/admin/tasks',
+    roles: ['ADMIN'],
+    Icon: ClipboardList,
+  },
+  {
     label: { en: 'User Management', hi: 'उपयोगकर्ता प्रबंधन' },
     path: '/users',
     roles: ['ADMIN'],

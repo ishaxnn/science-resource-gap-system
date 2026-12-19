@@ -1,5 +1,5 @@
 import { mockApi, mockSchools } from './mock';
-import type { AdminUser, Assessment, Page, Requirement, Resource, ResourceCategory, School, SummaryReport, TokenPair, TurnaroundReport, UserSession } from '../types';
+import type { AdminUser, Assessment, Page, Requirement, Resource, ResourceCategory, School, SummaryReport, Task, TaskHistory, TokenPair, TurnaroundReport, UserSession } from '../types';
 
 const baseUrl = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '');
 export const apiMode = import.meta.env.VITE_API_MODE === 'mock' ? 'mock' : 'live';
@@ -155,7 +155,7 @@ export const api = {
     create(payload: Record<string, unknown>): Promise<School> { return apiMode === 'mock' ? mockApi.createSchool(payload) : request<School>('/schools', { method: 'POST', body: JSON.stringify(payload) }); },
     update(id: string, payload: Record<string, unknown>): Promise<School> {
       if (apiMode === 'mock') return mockApi.updateSchool(id, payload);
-      return request<School>(`/schools/${id}/verify`, { method: 'PATCH', body: JSON.stringify(payload) });
+      return request<School>(`/schools/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
     },
   },
   requirements: {
@@ -236,5 +236,57 @@ export const api = {
     users(params: { page: number; page_size: number; search?: string }): Promise<Page<AdminUser>> { return apiMode === 'mock' ? mockApi.users(params) : request<Page<AdminUser>>(`/users?${query(params)}`); },
     createUser(payload: Record<string, unknown>) { return apiMode === 'mock' ? mockApi.createUser(payload) : request('/users', { method: 'POST', body: JSON.stringify(payload) }); },
     updateUser(id: string, payload: Record<string, unknown>) { return apiMode === 'mock' ? mockApi.updateUser(id, payload) : request(`/users/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }); },
+  },
+  tasks: {
+    // Admin endpoints
+    adminCreate(payload: Record<string, unknown>): Promise<Task> {
+      if (apiMode === 'mock') return mockApi.createTask(payload);
+      return request<Task>('/admin/tasks', { method: 'POST', body: JSON.stringify(payload) });
+    },
+    adminList(params: { page: number; page_size: number; status?: string; coordinator_id?: string; school_id?: string; priority?: string; overdue?: string }): Promise<Page<Task>> {
+      if (apiMode === 'mock') return mockApi.tasks(params);
+      return request<Page<Task>>(`/admin/tasks?${query(params)}`);
+    },
+    adminDetail(taskId: string): Promise<Task> {
+      if (apiMode === 'mock') return mockApi.task(taskId);
+      return request<Task>(`/admin/tasks/${taskId}`);
+    },
+    adminReassign(taskId: string, payload: { new_coordinator_id: string; reassignment_reason: string }): Promise<Task> {
+      if (apiMode === 'mock') return mockApi.reassignTask(taskId, payload);
+      return request<Task>(`/admin/tasks/${taskId}/reassign`, { method: 'PATCH', body: JSON.stringify(payload) });
+    },
+    adminCancel(taskId: string, payload: { cancellation_reason: string }): Promise<Task> {
+      if (apiMode === 'mock') return mockApi.cancelTask(taskId, payload);
+      return request<Task>(`/admin/tasks/${taskId}/cancel`, { method: 'PATCH', body: JSON.stringify(payload) });
+    },
+    adminHistory(taskId: string): Promise<{ data: TaskHistory[] }> {
+      if (apiMode === 'mock') return mockApi.taskHistory(taskId);
+      return request<{ data: TaskHistory[] }>(`/admin/tasks/${taskId}/history`);
+    },
+    // Field Coordinator endpoints
+    coordinatorList(params: { page: number; page_size: number; status?: string; priority?: string }): Promise<Page<Task>> {
+      if (apiMode === 'mock') return mockApi.coordinatorTasks(params);
+      return request<Page<Task>>(`/field-coordinator/tasks?${query(params)}`);
+    },
+    coordinatorDetail(taskId: string): Promise<Task> {
+      if (apiMode === 'mock') return mockApi.task(taskId);
+      return request<Task>(`/field-coordinator/tasks/${taskId}`);
+    },
+    coordinatorAccept(taskId: string): Promise<Task> {
+      if (apiMode === 'mock') return mockApi.updateTask(taskId, 'Accepted', 'ACCEPT');
+      return request<Task>(`/field-coordinator/tasks/${taskId}/accept`, { method: 'PATCH', body: JSON.stringify({}) });
+    },
+    coordinatorReject(taskId: string, payload: { rejection_reason: string }): Promise<Task> {
+      if (apiMode === 'mock') return mockApi.updateTask(taskId, 'Rejected', 'REJECT', payload.rejection_reason);
+      return request<Task>(`/field-coordinator/tasks/${taskId}/reject`, { method: 'PATCH', body: JSON.stringify(payload) });
+    },
+    coordinatorStart(taskId: string): Promise<Task> {
+      if (apiMode === 'mock') return mockApi.updateTask(taskId, 'In_Progress', 'START');
+      return request<Task>(`/field-coordinator/tasks/${taskId}/start`, { method: 'PATCH', body: JSON.stringify({}) });
+    },
+    coordinatorComplete(taskId: string, payload: { completion_notes?: string }): Promise<Task> {
+      if (apiMode === 'mock') return mockApi.updateTask(taskId, 'Completed', 'COMPLETE', payload.completion_notes);
+      return request<Task>(`/field-coordinator/tasks/${taskId}/complete`, { method: 'PATCH', body: JSON.stringify(payload) });
+    },
   },
 };

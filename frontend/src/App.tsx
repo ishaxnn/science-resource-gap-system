@@ -10,6 +10,8 @@ import { RequirementsPage, RequirementDetailPage } from './pages/RequirementsPag
 import { GapAnalysisPage, PriorityPage } from './pages/AnalysisPages';
 import { ReportsPage } from './pages/ReportsPage';
 import { UserManagementPage } from './pages/UserManagementPage';
+import { FieldCoordinatorTasksPage } from './pages/FieldCoordinatorTasksPage';
+import { AdminTaskManagementPage } from './pages/AdminTaskManagementPage';
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -44,7 +46,7 @@ export function App() {
         <Route path="/schools" element={<SchoolsPage />} />
         <Route path="/schools/new" element={<RoleOnly roles={['SCHOOL', 'ADMIN']}><SchoolFormPage /></RoleOnly>} />
         <Route path="/schools/:id" element={<RoleOnly roles={['SCHOOL','ADMIN','FIELD_COORDINATOR']}><SchoolDetailPage /></RoleOnly>} />
-        <Route path="/schools/:id/edit" element={<RoleOnly roles={['SCHOOL','ADMIN','FIELD_COORDINATOR']}><SchoolFormPage /></RoleOnly>} />
+        <Route path="/schools/:id/edit" element={<RoleOnly roles={['SCHOOL','ADMIN']}><SchoolFormPage /></RoleOnly>} />
         <Route path="/assessments" element={<AssessmentsPage />} />
         <Route path="/assessments/new" element={<RoleOnly roles={['SCHOOL','FIELD_COORDINATOR']}><AssessmentFormPage /></RoleOnly>} />
         <Route path="/requirements" element={<RequirementsPage />} />
@@ -53,6 +55,8 @@ export function App() {
         <Route path="/priorities" element={<PriorityPage />} />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/users" element={<AdminOnly><UserManagementPage /></AdminOnly>} />
+        <Route path="/tasks" element={<RoleOnly roles={['FIELD_COORDINATOR']}><FieldCoordinatorTasksPage /></RoleOnly>} />
+        <Route path="/admin/tasks" element={<AdminOnly><AdminTaskManagementPage /></AdminOnly>} />
       </Route>
       <Route path="*" element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />
     </Routes>

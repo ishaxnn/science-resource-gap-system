@@ -1,6 +1,8 @@
 export type Role = 'SCHOOL' | 'NGO' | 'ADMIN' | 'FIELD_COORDINATOR';
 export type Priority = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
 export type RequirementStatus = 'OPEN' | 'UNDER_REVIEW' | 'ACCEPTED' | 'IN_PROGRESS' | 'PARTIALLY_COMPLETED' | 'COMPLETED' | 'NOT_FEASIBLE' | 'DISPUTED' | 'CLOSED';
+export type TaskPriority = 'Low' | 'Medium' | 'High' | 'Critical';
+export type TaskStatus = 'Pending' | 'Accepted' | 'Rejected' | 'In_Progress' | 'Completed' | 'Cancelled';
 
 export interface UserSession {
   user_id: string;
@@ -136,4 +138,53 @@ export interface AdminUser {
 
 export interface ApiErrorBody {
   error: { code: string; message: string; details?: unknown };
+}
+
+export interface Task {
+  task_id: string;
+  task_title: string;
+  task_description: string;
+  assigned_coordinator_id: string;
+  coordinator_full_name?: string;
+  coordinator_email?: string;
+  created_by: string;
+  creator_full_name?: string;
+  task_priority: TaskPriority;
+  task_status: TaskStatus;
+  task_deadline: string;
+  assignment_date: string;
+  response_timestamp?: string | null;
+  completed_at?: string | null;
+  school_id?: string | null;
+  school_name?: string | null;
+  school_district?: string | null;
+  udise_code?: string | null;
+  org_id?: string | null;
+  org_name?: string | null;
+  visit_id?: string | null;
+  visit_location?: string | null;
+  scheduled_datetime?: string | null;
+  supporting_instructions?: string | null;
+  rejection_reason?: string | null;
+  reassignment_reason?: string | null;
+  cancellation_reason?: string | null;
+  completion_notes?: string | null;
+  is_overdue?: boolean;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  history?: TaskHistory[];
+}
+
+export interface TaskHistory {
+  history_id: string;
+  task_id: string;
+  old_status: TaskStatus | null;
+  new_status: TaskStatus;
+  actor_user_id: string;
+  actor_full_name?: string;
+  action_type: string;
+  reason_text?: string | null;
+  action_timestamp: string;
+  created_at: string;
 }

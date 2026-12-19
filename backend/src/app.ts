@@ -5,6 +5,7 @@ import { schoolRouter } from './modules/schools/routes';
 import { requirementRouter } from './modules/requirements/routes';
 import { adminRouter } from './modules/admin/routes';
 import { reportRouter } from './modules/reports/routes';
+import { taskRouter } from './modules/tasks/routes';
 import { authenticate } from './middleware/auth';
 import { errorHandler } from './shared/errors';
 import { pool } from './db/pool';
@@ -22,6 +23,7 @@ app.use('/api/v1',schoolRouter);
 app.use('/api/v1',requirementRouter);
 app.use('/api/v1',adminRouter);
 app.use('/api/v1',reportRouter);
+app.use('/api/v1',taskRouter);
 app.get('/api/v1/session', authenticate, async (req, res, next) => {
   try {
     const userRes = await pool.query('SELECT user_id, role, email, full_name FROM users WHERE user_id=$1', [req.principal!.userId]);

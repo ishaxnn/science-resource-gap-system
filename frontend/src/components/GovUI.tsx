@@ -294,6 +294,7 @@ function statusBadgeVariant(value: string): BadgeVariant {
   if (['VERIFIED', 'COMPLETED', 'CLOSED', 'ADEQUATE', 'CONFIRMED'].includes(upper)) return 'green';
   // blue — committed / active
   if (['ACCEPTED', 'OPEN', 'GAP'].includes(upper)) return 'blue';
+  if (upper === 'CANCELLED') return 'neutral';
   return 'neutral';
 }
 
@@ -441,18 +442,23 @@ export function GovTable<T>({
   rows,
   rowKey,
   emptyText = 'No records match the selected criteria.',
+  children,
 }: {
-  columns: Column<T>[];
-  rows: T[];
-  rowKey: (row: T) => string;
+  columns?: Column<T>[];
+  rows?: T[];
+  rowKey?: (row: T) => string;
   emptyText?: string;
+  children?: ReactNode;
 }) {
+  if (children) return <div className="overflow-x-auto w-full"><table className="w-full border-collapse text-sm">{children}</table></div>;
+  const tableColumns = columns ?? [];
+  const tableRows = rows ?? [];
   return (
     <div className="overflow-x-auto w-full">
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr>
-            {columns.map((col) => (
+            {tableColumns.map((col) => (
               <th
                 key={col.key}
                 scope="col"
@@ -468,22 +474,22 @@ export function GovTable<T>({
           </tr>
         </thead>
         <tbody>
-          {rows.length === 0 ? (
+          {tableRows.length === 0 ? (
             <tr>
               <td
-                colSpan={columns.length}
+              colSpan={tableColumns.length}
                 className="px-4 py-8 text-center text-sm text-[#6b7c93] italic"
               >
                 {emptyText}
               </td>
             </tr>
           ) : (
-            rows.map((row) => (
+            tableRows.map((row) => (
               <tr
-                key={rowKey(row)}
+                key={rowKey?.(row) ?? String(row)}
                 className="border-b border-[#e5e7eb] hover:bg-[#f7f9fc] transition-colors"
               >
-                {columns.map((col) => (
+                {tableColumns.map((col) => (
                   <td
                     key={col.key}
                     className={`px-4 py-2.5 text-[#1e3a5f] align-middle ${col.className ?? ''}`}

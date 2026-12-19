@@ -1,4 +1,4 @@
-import type { AdminUser, Assessment, Page, Requirement, ResourceCategory, School, SchoolResource, SummaryReport } from '../types';
+import type { AdminUser, Assessment, Page, Requirement, ResourceCategory, School, SchoolResource, SummaryReport, Task, TaskHistory, TaskPriority, TaskStatus } from '../types';
 
 const schools: School[] = [
   { school_id: 'sch-001', school_name: 'Government Higher Secondary School, Kolar', udise_code: '29230101201', school_type: 'GOVERNMENT', district: 'Kolar', state: 'Karnataka', student_strength_total: 842, verification_status: 'VERIFIED', address: 'M.G. Road, Kolar' },
@@ -291,6 +291,37 @@ const adminUsers: AdminUser[] = [
   { user_id: 'usr-4', email: 'program@science-foundation.example', role: 'NGO', full_name: 'Science Foundation Officer', is_active: true },
 ];
 
+const tasks: Task[] = [
+  {
+    task_id: 'task-demo-1', task_title: 'Verify science laboratory inventory',
+    task_description: 'Visit the school and confirm the reported laboratory resource gaps.',
+    assigned_coordinator_id: 'usr-2', coordinator_full_name: 'Kolar Field Coordinator',
+    coordinator_email: 'coordinator.kolar@gov.example', created_by: 'usr-1',
+    creator_full_name: 'District Science Officer', task_priority: 'High', task_status: 'Pending',
+    task_deadline: '2027-12-31T12:00:00.000Z', assignment_date: '2026-12-01T12:00:00.000Z',
+    school_id: 'sch-001', school_name: schools[0].school_name, school_district: schools[0].district,
+    udise_code: schools[0].udise_code, supporting_instructions: 'Record the equipment condition and available quantities.',
+    version: 1, created_at: '2026-12-01T12:00:00.000Z', updated_at: '2026-12-01T12:00:00.000Z',
+    history: [],
+  },
+];
+
+function recordTaskHistory(task: Task, oldStatus: TaskStatus | null, action: string, reason?: string) {
+  const history: TaskHistory = {
+    history_id: `history-${Date.now()}`, task_id: task.task_id, old_status: oldStatus,
+    new_status: task.task_status, actor_user_id: task.assigned_coordinator_id,
+    action_type: action, reason_text: reason ?? null, action_timestamp: new Date().toISOString(),
+    created_at: new Date().toISOString(),
+  };
+  task.history = [...(task.history ?? []), history];
+}
+
+function getTask(taskId: string) {
+  const task = tasks.find((row) => row.task_id === taskId);
+  if (!task) throw new Error('Task was not found.');
+  return task;
+}
+
 function page<T>(data: T[], pageNo: number, pageSize: number): Page<T> {
   const start = (pageNo - 1) * pageSize;
   return { data: data.slice(start, start + pageSize), page: pageNo, page_size: pageSize, total_count: data.length };
@@ -347,6 +378,62 @@ export const mockApi = {
   async users(params: { page: number; page_size: number; search?: string }) {
     const rows = params.search ? adminUsers.filter((u) => `${u.full_name} ${u.email}`.toLowerCase().includes(params.search!.toLowerCase())) : adminUsers;
     return page(rows, params.page, params.page_size);
+  },
+  async tasks(params: { page: number; page_size: number; status?: string; coordinator_id?: string; school_id?: string; priority?: string; overdue?: string }) {
+    let rows = [...tasks];
+    if (params.status) rows = rows.filter((task) => task.task_status === params.status);
+    if (params.coordinator_id) rows = rows.filter((task) => task.assigned_coordinator_id === params.coordinator_id);
+    if (params.school_id) rows = rows.filter((task) => task.school_id === params.school_id);
+    if (params.priority) rows = rows.filter((task) => task.task_priority === params.priority);
+    if (params.overdue === 'true') rows = rows.filter((task) => task.is_overdue);
+    return page(rows, params.page, params.page_size);
+  },
+  async coordinatorTasks(params: { page: number; page_size: number; status?: string; priority?: string }) {
+    let rows = [...tasks];
+    if (params.status) rows = rows.filter((task) => task.task_status === params.status);
+    if (params.priority) rows = rows.filter((task) => task.task_priority === params.priority);
+    return page(rows, params.page, params.page_size);
+  },
+  async createTask(payload: Record<string, unknown>) {
+    const now = new Date().toISOString();
+    const task: Task = {
+      task_id: `task-${Date.now()}`, task_title: String(payload.task_title),
+      task_description: String(payload.task_description),
+      assigned_coordinator_id: String(payload.assigned_coordinator_id),
+      coordinator_full_name: adminUsers.find((u) => u.user_id === payload.assigned_coordinator_id)?.full_name,
+      coordinator_email: adminUsers.find((u) => u.user_id === payload.assigned_coordinator_id)?.email,
+      created_by: 'usr-1', task_priority: payload.task_priority as TaskPriority,
+      task_status: 'Pending', task_deadline: String(payload.task_deadline), assignment_date: now,
+      school_id: payload.school_id ? String(payload.school_id) : null,
+      school_name: schools.find((s) => s.school_id === payload.school_id)?.school_name ?? null,
+      supporting_instructions: payload.supporting_instructions ? String(payload.supporting_instructions) : null,
+      version: 1, created_at: now, updated_at: now, history: [],
+    };
+    tasks.unshift(task);
+    return task;
+  },
+  async task(taskId: string) { return getTask(taskId); },
+  async taskHistory(taskId: string) { return { data: getTask(taskId).history ?? [] }; },
+  async reassignTask(taskId: string, payload: { new_coordinator_id: string; reassignment_reason: string }) {
+    const task = getTask(taskId); const oldStatus = task.task_status;
+    task.assigned_coordinator_id = payload.new_coordinator_id; task.task_status = 'Pending';
+    task.reassignment_reason = payload.reassignment_reason; task.rejection_reason = null;
+    task.response_timestamp = null; task.version += 1; task.updated_at = new Date().toISOString();
+    recordTaskHistory(task, oldStatus, 'REASSIGN', payload.reassignment_reason); return task;
+  },
+  async cancelTask(taskId: string, payload: { cancellation_reason: string }) {
+    const task = getTask(taskId); const oldStatus = task.task_status;
+    task.task_status = 'Cancelled'; task.cancellation_reason = payload.cancellation_reason;
+    task.version += 1; task.updated_at = new Date().toISOString();
+    recordTaskHistory(task, oldStatus, 'CANCEL', payload.cancellation_reason); return task;
+  },
+  async updateTask(taskId: string, status: TaskStatus, action: string, reason?: string) {
+    const task = getTask(taskId); const oldStatus = task.task_status;
+    task.task_status = status; task.version += 1; task.updated_at = new Date().toISOString();
+    if (status === 'Accepted') task.response_timestamp = task.updated_at;
+    if (status === 'Rejected') { task.response_timestamp = task.updated_at; task.rejection_reason = reason ?? null; }
+    if (status === 'Completed') { task.completed_at = task.updated_at; task.completion_notes = reason ?? null; }
+    recordTaskHistory(task, oldStatus, action, reason); return task;
   },
   async coverage() { return { coverage_percent: 68.4, verified_schools: 284 }; },
   async turnaround() { return [{ org_name: 'Science Foundation', resource_category: 'Biology Equipment', average_days: 24.6, completed_count: 8 }, { org_name: 'Education Support Trust', resource_category: 'Physics Equipment', average_days: 31.2, completed_count: 5 }]; },
