@@ -1,11 +1,14 @@
 # Root
 node_modules/
+frontend/test-results/
+frontend/playwright-report/
 
 # Backend
 backend/node_modules/
 backend/.env
 backend/.env.*
 !backend/.env.example
+backend/certs/
 
 # Frontend
 frontend/node_modules/
