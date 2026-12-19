@@ -19,28 +19,41 @@ schoolRouter.get('/schools',async(req,res,next)=>{
     const verification_status=req.query.verification_status?String(req.query.verification_status):undefined;
     
     let whereClause='WHERE 1=1';
+    let countWhereClause='WHERE 1=1';
     const params:any[]=[pageSize,offset];
+    const countParams: unknown[]=[];
     let paramIndex=3;
+    let countParamIndex=1;
     
     if(search){
       whereClause+=` AND (school_name ILIKE $${paramIndex} OR udise_code ILIKE $${paramIndex})`;
-      params.push(`%${search}%`);
+      const value=`%${search}%`;
+      params.push(value);
+      countWhereClause+=` AND (school_name ILIKE $${countParamIndex} OR udise_code ILIKE $${countParamIndex})`;
+      countParams.push(value);
       paramIndex++;
+      countParamIndex++;
     }
     if(district){
       whereClause+=` AND district=$${paramIndex}`;
       params.push(district);
+      countWhereClause+=` AND district=$${countParamIndex}`;
+      countParams.push(district);
       paramIndex++;
+      countParamIndex++;
     }
     if(verification_status){
       whereClause+=` AND verification_status=$${paramIndex}`;
       params.push(verification_status);
+      countWhereClause+=` AND verification_status=$${countParamIndex}`;
+      countParams.push(verification_status);
       paramIndex++;
+      countParamIndex++;
     }
     
     const [list,count]=await Promise.all([
       pool.query(`SELECT * FROM schools ${whereClause} ORDER BY created_at DESC LIMIT $1 OFFSET $2`,params),
-      pool.query(`SELECT count(*) FROM schools ${whereClause}`,params.slice(2))
+      pool.query(`SELECT count(*) FROM schools ${countWhereClause}`,countParams)
     ]);
     res.json(paged(list.rows,page,pageSize,count.rows[0].count));
   }catch(e){next(e);}
@@ -53,6 +66,25 @@ schoolRouter.post('/schools',allow('SCHOOL','ADMIN'),async(req,res,next)=>{
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,[req.principal!.userId,p.school_name,p.udise_code??null,p.school_type,p.district,p.state,p.address??null,p.latitude??null,p.longitude??null,p.student_strength_total,p.contact_person??null,p.contact_phone??null]);
       await c.query("INSERT INTO audit_logs(entity_type,entity_id,action,performed_by,new_value) VALUES('School',$1,'CREATE',$2,to_jsonb($3::json))",[r.rows[0].school_id,req.principal!.userId,JSON.stringify({verification_status:'PENDING'})]);return r.rows[0];});
     res.status(201).json(row);
+  }catch(e){next(e);}
+});
+
+schoolRouter.patch('/schools/:id',allow('SCHOOL','ADMIN'),async(req,res,next)=>{
+  try {
+    const p=schoolInput.parse(req.body);
+    const row=await inTransaction(async(c)=>{
+      const current=await c.query('SELECT * FROM schools WHERE school_id::text=$1 OR udise_code=$1 FOR UPDATE',[req.params.id]);
+      if(!current.rowCount) throw new ApiError(404,'NOT_FOUND','School not found.');
+      const old=current.rows[0];
+      if(req.principal!.role==='SCHOOL'&&old.user_id!==req.principal!.userId) throw new ApiError(403,'FORBIDDEN','You cannot update this school.');
+      const next={...old,...p,verification_status:'PENDING'};
+      const updated=await c.query(`UPDATE schools SET school_name=$2,udise_code=$3,school_type=$4,district=$5,state=$6,address=$7,
+        latitude=$8,longitude=$9,student_strength_total=$10,contact_person=$11,contact_phone=$12,verification_status='PENDING'
+        WHERE school_id=$1 RETURNING *`,[old.school_id,next.school_name,next.udise_code??null,next.school_type,next.district,next.state,next.address??null,next.latitude??null,next.longitude??null,next.student_strength_total,next.contact_person??null,next.contact_phone??null]);
+      await c.query("INSERT INTO audit_logs(entity_type,entity_id,action,performed_by,old_value,new_value) VALUES('School',$1,'UPDATE',$2,$3::jsonb,$4::jsonb)",[old.school_id,req.principal!.userId,JSON.stringify({school_name:old.school_name,udise_code:old.udise_code,district:old.district,verification_status:old.verification_status}),JSON.stringify({school_name:next.school_name,udise_code:next.udise_code,district:next.district,verification_status:'PENDING'})]);
+      return updated.rows[0];
+    });
+    res.json(row);
   }catch(e){next(e);}
 });
 
@@ -202,23 +234,36 @@ schoolRouter.get('/assessments',allow('ADMIN','FIELD_COORDINATOR'),async(req,res
     const schoolId=req.query.school_id?String(req.query.school_id):'';
 
     let whereClause='WHERE 1=1';
+    let countWhereClause='WHERE 1=1';
     const params:any[]=[pageSize,offset];
+    const countParams: unknown[]=[];
     let paramIndex=3;
+    let countParamIndex=1;
 
     if(schoolId){
       whereClause+=` AND (a.school_id::text = $${paramIndex} OR s.udise_code = $${paramIndex})`;
       params.push(schoolId);
+      countWhereClause+=` AND (a.school_id::text = $${countParamIndex} OR s.udise_code = $${countParamIndex})`;
+      countParams.push(schoolId);
       paramIndex++;
+      countParamIndex++;
     }
     if(status){
       whereClause+=` AND a.status = $${paramIndex}`;
       params.push(status);
+      countWhereClause+=` AND a.status = $${countParamIndex}`;
+      countParams.push(status);
       paramIndex++;
+      countParamIndex++;
     }
     if(search){
       whereClause+=` AND (s.school_name ILIKE $${paramIndex} OR s.udise_code ILIKE $${paramIndex} OR a.assessment_id::text ILIKE $${paramIndex} OR s.district ILIKE $${paramIndex})`;
-      params.push(`%${search}%`);
+      const value=`%${search}%`;
+      params.push(value);
+      countWhereClause+=` AND (s.school_name ILIKE $${countParamIndex} OR s.udise_code ILIKE $${countParamIndex} OR a.assessment_id::text ILIKE $${countParamIndex} OR s.district ILIKE $${countParamIndex})`;
+      countParams.push(value);
       paramIndex++;
+      countParamIndex++;
     }
 
     const sql=`
@@ -254,11 +299,11 @@ schoolRouter.get('/assessments',allow('ADMIN','FIELD_COORDINATOR'),async(req,res
       SELECT count(DISTINCT a.assessment_id)
       FROM assessments a
       JOIN schools s USING(school_id)
-      ${whereClause}
+      ${countWhereClause}
     `;
     const [list,count]=await Promise.all([
       pool.query(sql,params),
-      pool.query(countSql,params.slice(2))
+      pool.query(countSql,countParams)
     ]);
     res.json(paged(list.rows,page,pageSize,count.rows[0].count));
   }catch(e){next(e);}
@@ -327,23 +372,36 @@ schoolRouter.get('/direct-requirements', allow('ADMIN', 'NGO', 'FIELD_COORDINATO
     const urgency = req.query.urgency ? String(req.query.urgency) : '';
 
     let whereClause = 'WHERE 1=1';
+    let countWhereClause = 'WHERE 1=1';
     const params: any[] = [pageSize, offset];
+    const countParams: unknown[] = [];
     let paramIndex = 3;
+    let countParamIndex = 1;
 
     if (status) {
       whereClause += ` AND sr.status = $${paramIndex}`;
       params.push(status);
+      countWhereClause += ` AND sr.status = $${countParamIndex}`;
+      countParams.push(status);
       paramIndex++;
+      countParamIndex++;
     }
     if (urgency) {
       whereClause += ` AND sr.urgency = $${paramIndex}`;
       params.push(urgency);
+      countWhereClause += ` AND sr.urgency = $${countParamIndex}`;
+      countParams.push(urgency);
       paramIndex++;
+      countParamIndex++;
     }
     if (search) {
       whereClause += ` AND (s.school_name ILIKE $${paramIndex} OR sr.resource_name ILIKE $${paramIndex} OR s.district ILIKE $${paramIndex})`;
-      params.push(`%${search}%`);
+      const value = `%${search}%`;
+      params.push(value);
+      countWhereClause += ` AND (s.school_name ILIKE $${countParamIndex} OR sr.resource_name ILIKE $${countParamIndex} OR s.district ILIKE $${countParamIndex})`;
+      countParams.push(value);
       paramIndex++;
+      countParamIndex++;
     }
 
     const [list, count] = await Promise.all([
@@ -361,8 +419,8 @@ schoolRouter.get('/direct-requirements', allow('ADMIN', 'NGO', 'FIELD_COORDINATO
         `SELECT count(*)
          FROM school_requirements sr
          JOIN schools s USING(school_id)
-         ${whereClause}`,
-        params.slice(2)
+         ${countWhereClause}`,
+        countParams
       ),
     ]);
     res.json(paged(list.rows, page, pageSize, count.rows[0].count));

@@ -225,7 +225,7 @@ export function SchoolDetailPage() {
             <GovButton variant="secondary" onClick={() => navigate('/schools')}>
               ← Back to directory
             </GovButton>
-            {apiMode === 'mock' && (
+            {(apiMode === 'mock' || user?.role === 'SCHOOL' || user?.role === 'ADMIN') && (
               <GovButton variant="secondary" onClick={() => navigate(`/schools/${id}/edit`)}>
                 Edit profile
               </GovButton>
@@ -507,7 +507,7 @@ export function SchoolFormPage() {
 
       {apiMode === 'live' && editing && (
         <GovAlert tone="warning" className="mb-4">
-          Live backend enforces role authentication for institutional profile modifications.
+          Saving profile changes returns this school to pending verification.
         </GovAlert>
       )}
       {error && <GovAlert tone="error" className="mb-4">{error}</GovAlert>}
