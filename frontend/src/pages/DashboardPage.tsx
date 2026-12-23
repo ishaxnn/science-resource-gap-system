@@ -75,6 +75,7 @@ const defaultActivities: ActivityItem[] = [
 
 export function DashboardPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [selectedReq, setSelectedReq] = useState<Requirement | null>(null);
   const [feedbackNotice, setFeedbackNotice] = useState<string | null>(null);
 
@@ -174,7 +175,7 @@ export function DashboardPage() {
         }}
         onNavigateFull={(reqId) => {
           setSelectedReq(null);
-          window.location.hash = `#/requirements/${reqId}`;
+          navigate(`/requirements/${reqId}`);
         }}
       />
     </>

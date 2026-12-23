@@ -150,6 +150,13 @@ function useISTClock() {
 // ---------------------------------------------------------------------------
 // Main component
 // ---------------------------------------------------------------------------
+function defaultLandingForRole(role: Role): string {
+  if (role === 'NGO') return '/priorities';
+  if (role === 'SCHOOL') return '/schools';
+  if (role === 'FIELD_COORDINATOR') return '/assessments';
+  return '/dashboard';
+}
+
 export function LoginPage() {
   const { user, signIn } = useAuth();
   const { lang, setLang, decreaseFont, resetFont, increaseFont, atMinFont, atMaxFont } = useAppContext();
@@ -178,11 +185,7 @@ export function LoginPage() {
     try {
       const session = await signIn(identifier, password, role);
       const from = (location.state as { from?: string } | null)?.from;
-      const landing = session.role === 'NGO' ? '/priorities'
-        : session.role === 'SCHOOL' ? '/schools'
-        : session.role === 'FIELD_COORDINATOR' ? '/assessments'
-        : '/dashboard';
-      navigate(from ?? landing, { replace: true });
+      navigate(from ?? defaultLandingForRole(session.role), { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : t.errorDefault);
     } finally {
@@ -190,7 +193,10 @@ export function LoginPage() {
     }
   }, [identifier, password, role, signIn, navigate, location.state, t.errorDefault]);
 
-  if (user) return <Navigate to="/dashboard" replace />;
+  if (user) {
+    const from = (location.state as { from?: string } | null)?.from;
+    return <Navigate to={from ?? defaultLandingForRole(user.role)} replace />;
+  }
 
   const ribbonBtn = `w-6 h-6 flex items-center justify-center rounded hover:bg-white/10
     focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FF9933]

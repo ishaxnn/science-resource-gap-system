@@ -574,6 +574,7 @@ export function AssessmentsPage() {
 // ─── Assessment Form Page ───────────────────────────────────────────────────
 
 interface Entry {
+  category_id: string;
   resource_id: string;
   required_qty: string;
   available_qty: string;
@@ -583,7 +584,8 @@ interface Entry {
   students_affected: string;
 }
 
-const emptyEntry = (): Entry => ({
+const emptyEntry = (category_id = ''): Entry => ({
+  category_id,
   resource_id: '',
   required_qty: '',
   available_qty: '',
@@ -598,27 +600,52 @@ export function AssessmentFormPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
 
-  if (user?.role === 'ADMIN') {
-    return <Navigate to="/assessments" replace />;
-  }
   const [schoolId, setSchoolId] = useState(params.get('school') || user?.school_id || (apiMode === 'mock' ? 'sch-001' : ''));
-  const [categoryId, setCategoryId] = useState('');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [entries, setEntries] = useState<Entry[]>([emptyEntry()]);
+  const [resourcesByCategory, setResourcesByCategory] = useState<Record<string, Resource[]>>({});
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
 
   const categories = useAsync(() => api.resources.categories());
   const categoryRows = categories.data?.data ?? [];
-  const effectiveCategory = categoryId || categoryRows[0]?.category_id || '';
-  const resources = useAsync(
+  const defaultCategoryId = categoryRows[0]?.category_id || '';
+
+  const neededCategories = useMemo(
     () =>
-      effectiveCategory
-        ? api.resources.list(effectiveCategory)
-        : Promise.resolve({ data: [], page: 1, page_size: 100, total_count: 0 }),
-    [effectiveCategory],
+      [...new Set(entries.map((entry) => entry.category_id || defaultCategoryId).filter(Boolean))],
+    [entries, defaultCategoryId],
   );
-  const visibleResources = resources.data?.data ?? [];
+
+  useEffect(() => {
+    let active = true;
+    const missing = neededCategories.filter((id) => resourcesByCategory[id] === undefined);
+    if (!missing.length) return;
+    Promise.all(
+      missing.map((id) =>
+        api.resources
+          .list(id)
+          .then((res) => ({ id, rows: res.data }))
+          .catch(() => ({ id, rows: [] as Resource[] })),
+      ),
+    ).then((loaded) => {
+      if (!active) return;
+      setResourcesByCategory((prev) => {
+        const next = { ...prev };
+        for (const item of loaded) {
+          next[item.id] = item.rows;
+        }
+        return next;
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [neededCategories, resourcesByCategory]);
+
+  if (user?.role === 'ADMIN') {
+    return <Navigate to="/assessments" replace />;
+  }
 
   function update(i: number, patch: Partial<Entry>) {
     setEntries((rows) => rows.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
@@ -722,7 +749,7 @@ export function AssessmentFormPage() {
               size="sm"
               variant="secondary"
               type="button"
-              onClick={() => setEntries((r) => [...r, emptyEntry()])}
+              onClick={() => setEntries((r) => [...r, emptyEntry(defaultCategoryId)])}
             >
               + Add resource row
             </GovButton>
@@ -730,7 +757,10 @@ export function AssessmentFormPage() {
 
           <CardBody>
             <div className="space-y-4">
-              {entries.map((entry, i) => (
+              {entries.map((entry, i) => {
+                const rowCategoryId = entry.category_id || defaultCategoryId;
+                const rowResources = resourcesByCategory[rowCategoryId] ?? [];
+                return (
                 <fieldset
                   key={i}
                   className="border border-[#d1d5db] rounded-sm p-4 bg-[#fbfcfd]"
@@ -744,10 +774,9 @@ export function AssessmentFormPage() {
                       <select
                         id={`cat-${i}`}
                         className={inputCls}
-                        value={effectiveCategory}
+                        value={rowCategoryId}
                         onChange={(e) => {
-                          setCategoryId(e.target.value);
-                          update(i, { resource_id: '' });
+                          update(i, { category_id: e.target.value, resource_id: '' });
                         }}
                       >
                         {categoryRows.map((c: ResourceCategory) => (
@@ -766,7 +795,7 @@ export function AssessmentFormPage() {
                         onChange={(e) => update(i, { resource_id: e.target.value })}
                       >
                         <option value="">Select a curriculum resource...</option>
-                        {visibleResources.map((r: Resource) => (
+                        {rowResources.map((r: Resource) => (
                           <option key={r.resource_id} value={r.resource_id}>
                             {r.name} ({r.unit_of_measure})
                           </option>
@@ -877,7 +906,8 @@ export function AssessmentFormPage() {
                     </div>
                   )}
                 </fieldset>
-              ))}
+                );
+              })}
             </div>
 
             <div className="flex justify-end gap-3 pt-4 border-t border-[#e5e7eb] mt-4">

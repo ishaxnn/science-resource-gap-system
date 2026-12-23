@@ -46,12 +46,19 @@ function RoleOnly({ children, roles }: { children: React.ReactNode; roles: Role[
   return user && roles.includes(user.role) ? <>{children}</> : <Navigate to="/dashboard" replace />;
 }
 
+function defaultLandingForRole(role: Role): string {
+  if (role === 'NGO') return '/priorities';
+  if (role === 'SCHOOL') return '/schools';
+  if (role === 'FIELD_COORDINATOR') return '/assessments';
+  return '/dashboard';
+}
+
 export function App() {
   const { user } = useAuth();
   return (
     <Suspense fallback={<PageLoading />}>
     <Routes>
-      <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
+      <Route path="/login" element={user ? <Navigate to={defaultLandingForRole(user.role)} replace /> : <LoginPage />} />
       <Route element={<Protected><AppShell /></Protected>}>
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<DashboardPage />} />

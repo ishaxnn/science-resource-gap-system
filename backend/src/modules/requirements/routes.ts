@@ -68,7 +68,7 @@ requirementRouter.post('/requirements/:id/accept',allow('NGO'),async(req,res,nex
       const org=await c.query('SELECT org_id,verification_status FROM organizations WHERE user_id=$1',[req.principal!.userId]);
       if(!org.rowCount) throw new ApiError(403,'FORBIDDEN','An organization profile is required.');
       if(org.rows[0].verification_status!=='VERIFIED') throw new ApiError(403,'ORGANIZATION_UNVERIFIED','Your organization must be verified before accepting requirements.');
-      const row=await c.query(`SELECT r.*,s.verification_status,(SELECT status FROM assessments a WHERE a.school_id=r.school_id AND a.status='VERIFIED' ORDER BY verified_at DESC LIMIT 1) AS assessment_status
+      const row=await c.query(`SELECT r.*,s.verification_status AS school_verification,(SELECT status FROM assessments a WHERE a.school_id=r.school_id AND a.status='VERIFIED' ORDER BY verified_at DESC LIMIT 1) AS assessment_status
         FROM requirements r JOIN schools s USING(school_id) WHERE requirement_id=$1 FOR UPDATE`,[req.params.id]);
       if(!row.rowCount) throw new ApiError(404,'NOT_FOUND','Requirement not found.');
       const r=row.rows[0];
